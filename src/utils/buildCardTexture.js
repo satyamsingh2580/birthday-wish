@@ -256,21 +256,21 @@ export async function buildCardTexture({
     bCtx.stroke();
   }
 
-  // Outer & debossed inner border
+  // Subtle inset hairline frame (~14px scaled to 1200px canvas) + debossed inner border
   ctx.strokeStyle = palette.outerBorder;
-  ctx.lineWidth = 2.5;
-  drawRoundedRect(ctx, 42, 42, width - 84, height - 84, 28);
+  ctx.lineWidth = 2;
+  drawRoundedRect(ctx, 42, 42, width - 84, height - 84, 24);
   ctx.stroke();
 
-  // Debossed inner shadow + highlight
-  ctx.strokeStyle = palette.isDark ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.08)';
-  ctx.lineWidth = 2;
-  drawRoundedRect(ctx, 59, 59, width - 118, height - 118, 20);
+  // Debossed inner highlight & shadow
+  ctx.strokeStyle = palette.isDark ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.09)';
+  ctx.lineWidth = 1.5;
+  drawRoundedRect(ctx, 56, 56, width - 112, height - 112, 18);
   ctx.stroke();
 
   ctx.strokeStyle = palette.innerBorder;
-  ctx.lineWidth = 2;
-  drawRoundedRect(ctx, 60, 60, width - 120, height - 120, 20);
+  ctx.lineWidth = 1.5;
+  drawRoundedRect(ctx, 57, 57, width - 114, height - 114, 18);
   ctx.stroke();
 
   // Top-right monospace date stamp
@@ -280,7 +280,7 @@ export async function buildCardTexture({
   ctx.globalAlpha = 0.58;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'top';
-  ctx.fillText('15 . 12 . 2026', width - 92, 88);
+  ctx.fillText('15 . 12 . 2026', width - 88, 86);
   ctx.restore();
 
   // Header divider (— • —)
@@ -300,7 +300,24 @@ export async function buildCardTexture({
   ctx.fill();
   ctx.globalAlpha = 1;
 
+  // Letterpress ink depth helper
+  const applyLetterpress = () => {
+    ctx.shadowColor = palette.isDark
+      ? 'rgba(0, 0, 0, 0.7)'
+      : 'rgba(255, 255, 255, 0.8)';
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 1.5;
+    ctx.shadowBlur = 1;
+  };
+  const clearLetterpress = () => {
+    ctx.shadowColor = 'transparent';
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.shadowBlur = 0;
+  };
+
   // All-caps BIRTHDAY HAPPY HAPPY
+  applyLetterpress();
   ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
   ctx.fillStyle = palette.eyebrow;
   ctx.textAlign = 'center';
@@ -320,12 +337,14 @@ export async function buildCardTexture({
     ctx.fillStyle = palette.heading;
     ctx.fillText(formattedRecipient, width / 2, 236, width - 220);
   }
+  clearLetterpress();
 
   // Accent hairline
   ctx.fillStyle = palette.outerBorder;
   ctx.fillRect(width / 2 - 60, 332, 120, 2);
 
-  // Message body
+  // Message body with letterpress depth
+  applyLetterpress();
   const bodyPx = fontId === 'handwritten' ? metrics.handwrittenBodyPx : metrics.bodyPx;
   ctx.font = `400 ${bodyPx}px ${fontSpec.body}`;
   ctx.fillStyle = palette.body;
@@ -347,6 +366,7 @@ export async function buildCardTexture({
     }
     startY += lineH;
   }
+  clearLetterpress();
 
   // Bottom accent hairline & sign-off: Yours only, [Sender Name]
   ctx.fillStyle = palette.outerBorder;
@@ -389,5 +409,39 @@ export async function buildCardTexture({
   bumpTexture.anisotropy = maxAnisotropy;
   bumpTexture.needsUpdate = true;
 
-  return { colorTexture, bumpTexture };
+  return { colorTexture, bumpTexture, canvas };
+}
+
+/**
+ * Exports a clean high-resolution PNG data URL of the unfolded card
+ * including the plain solid #7f1d1d wax dot at bottom center.
+ */
+export async function exportCardAsPngDataUrl(options) {
+  const { colorTexture, bumpTexture, canvas } = await buildCardTexture(options);
+  colorTexture.dispose();
+  bumpTexture.dispose();
+
+  const ctx = canvas.getContext('2d');
+  const cx = canvas.width / 2;
+  const cy = 1445;
+  const r = 38;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.36)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 5;
+
+  const waxGrad = ctx.createRadialGradient(cx - 10, cy - 12, 4, cx, cy, r);
+  waxGrad.addColorStop(0, '#991b1b');
+  waxGrad.addColorStop(0.5, '#881313');
+  waxGrad.addColorStop(0.82, '#7f1d1d');
+  waxGrad.addColorStop(1, '#450a0a');
+
+  ctx.fillStyle = waxGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  return canvas.toDataURL('image/png');
 }

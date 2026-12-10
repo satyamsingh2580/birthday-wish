@@ -302,6 +302,11 @@ export default function BirthdayCardCanvas({
 
             {displayRecipient && (
               <h2
+                style={{
+                  textShadow: theme.isDark
+                    ? '0 1px 1px rgba(0,0,0,0.65)'
+                    : '0 1px 0 rgba(255,255,255,0.72)',
+                }}
                 className={`mt-2 ${font.headingClass} ${textSize.headingSize} break-words ${
                   theme.headingText
                 } ${editable && !recipientName ? 'opacity-40' : ''}`}
@@ -315,6 +320,11 @@ export default function BirthdayCardCanvas({
 
           <div className="my-auto py-3 text-center overflow-hidden">
             <p
+              style={{
+                textShadow: theme.isDark
+                  ? '0 1px 1px rgba(0,0,0,0.55)'
+                  : '0 1px 0 rgba(255,255,255,0.65)',
+              }}
               className={`${font.bodyClass} ${bodySizeClass} whitespace-pre-wrap break-words ${
                 theme.bodyText
               } ${editable && !message ? 'opacity-40 italic' : ''}`}

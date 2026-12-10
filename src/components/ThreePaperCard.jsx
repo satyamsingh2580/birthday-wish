@@ -1,8 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { getTheme } from '../constants/themes';
 import { buildCardTexture } from '../utils/buildCardTexture';
 
-const HOLD_MS = 800;
 const IRON_MS = 3000;
 const CARD_W = 3.0;
 const CARD_H = 4.1;
@@ -12,16 +12,12 @@ const SEG_H = 132;
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
 
-/**
- * Multi-octave ridged crease math for realistic 3D crumpled paper peaks & valleys.
- */
 function computeCreaseOffsets(bx, by) {
   const n1 = Math.sin(bx * 2.5 + by * 1.9 + 0.4);
   const n2 = Math.cos(bx * 4.1 - by * 3.3 + 1.2);
   const n3 = Math.sin(bx * 6.8 + by * 5.7 - 0.7);
   const n4 = Math.cos(bx * 10.2 - by * 8.9 + 2.1);
 
-  // Ridged folds: 1 - |sin| creates sharp crease ridges
   const r1 = 1 - Math.abs(n1);
   const r2 = 1 - Math.abs(n2);
   const r3 = 1 - Math.abs(n3);
@@ -34,7 +30,6 @@ function computeCreaseOffsets(bx, by) {
     Math.abs(n4) * 0.04 +
     Math.sin(bx * 1.4) * Math.cos(by * 1.2) * 0.1;
 
-  // Inward-bunched edges & corners for true 3D crumpled volume
   const distNorm = Math.hypot(bx / (CARD_W * 0.5), by / (CARD_H * 0.5));
   const bunchFactor = 0.18 + 0.08 * distNorm;
   const dx = -bx * bunchFactor + n2 * 0.065 + n3 * 0.028;
@@ -44,19 +39,26 @@ function computeCreaseOffsets(bx, by) {
 }
 
 function createOrganicWaxGeometry() {
-  const geo = new THREE.CylinderGeometry(0.145, 0.165, 0.044, 40, 1);
-  geo.rotateX(Math.PI / 2); // Align cylinder axis with +Z (facing camera)
+  const geo = new THREE.CylinderGeometry(0.142, 0.168, 0.044, 48, 1);
+  geo.rotateX(Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i += 1) {
     const x = pos.getX(i);
     const y = pos.getY(i);
+    const z = pos.getZ(i);
     const angle = Math.atan2(y, x);
+    const r = Math.hypot(x, y);
     const wobble =
       1 +
-      0.045 * Math.sin(angle * 3 + 0.7) +
-      0.03 * Math.cos(angle * 5 - 1.1);
+      0.055 * Math.sin(angle * 3 + 0.7) +
+      0.035 * Math.cos(angle * 5 - 1.1) +
+      0.02 * Math.sin(angle * 7 + 2.0);
     pos.setX(i, x * wobble);
     pos.setY(i, y * wobble);
+    // Subtle raised poured-wax outer rim lip on front face
+    if (z > 0.01 && r > 0.095) {
+      pos.setZ(i, z + 0.008);
+    }
   }
   geo.computeVertexNormals();
   return geo;
@@ -76,13 +78,17 @@ export default function ThreePaperCard({
   const onCompleteRef = useRef(onIronComplete);
   onCompleteRef.current = onIronComplete;
 
+  const [stage, setStage] = useState('crumpled'); // 'crumpled' | 'ironing' | 'flat'
+  const startUnfoldRef = useRef(null);
+
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return undefined;
 
+    setStage('crumpled');
+
     let disposed = false;
     let rafId = null;
-    let holdTimer = null;
 
     // 1. Renderer
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -107,7 +113,7 @@ export default function ThreePaperCard({
     camera.position.set(0, -0.35, 8.2);
     camera.lookAt(0, 0, 0);
 
-    // 3. Lighting (overhead key light with soft shadows + warm rim fill)
+    // 3. Lighting
     const ambient = new THREE.AmbientLight(0xfff1f2, 0.72);
     scene.add(ambient);
 
@@ -129,30 +135,50 @@ export default function ThreePaperCard({
     rimLight.position.set(-3.2, -2.0, 3.5);
     scene.add(rimLight);
 
-    // Subtle pressing highlight light that sweeps top-to-bottom during ironing
     const sweepLight = new THREE.PointLight(0xfff1f2, 0, 3.5, 2);
     sweepLight.position.set(0, 2.2, 1.1);
     scene.add(sweepLight);
 
-    // 4. Matte shadow-receiving surface blending into the dark-crimson vignette
+    // 4. Matte shadow-receiving surface
     const floorGeo = new THREE.PlaneGeometry(14, 14);
     const floorMat = new THREE.ShadowMaterial({ opacity: 0.48 });
     const floorMesh = new THREE.Mesh(floorGeo, floorMat);
-    floorMesh.position.set(0, 0, -0.06);
+    floorMesh.position.set(0, 0, -0.08);
     floorMesh.receiveShadow = true;
     scene.add(floorMesh);
 
-    // 5. Card Group (for gentle post-ironing 3D pointer tilt)
+    // 5. Subtle Crimson Depth Motes (THREE.Points, #7f1d1d)
+    const moteCount = 48;
+    const moteGeo = new THREE.BufferGeometry();
+    const motePos = new Float32Array(moteCount * 3);
+    const moteVel = new Float32Array(moteCount * 2);
+    for (let i = 0; i < moteCount; i += 1) {
+      motePos[i * 3] = (Math.random() - 0.5) * 7.5;
+      motePos[i * 3 + 1] = (Math.random() - 0.5) * 8.5;
+      motePos[i * 3 + 2] = -0.5 - Math.random() * 1.4;
+      moteVel[i * 2] = (Math.random() - 0.5) * 0.0018;
+      moteVel[i * 2 + 1] = 0.001 + Math.random() * 0.0022;
+    }
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+    const moteMat = new THREE.PointsMaterial({
+      color: 0x7f1d1d,
+      size: 0.055,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    });
+    const motePoints = new THREE.Points(moteGeo, moteMat);
+    scene.add(motePoints);
+
+    // 6. Card Group
     const cardGroup = new THREE.Group();
     scene.add(cardGroup);
 
-    // Dense 3D Paper Geometry
     const paperGeo = new THREE.PlaneGeometry(CARD_W, CARD_H, SEG_W, SEG_H);
     const posAttr = paperGeo.attributes.position;
     const basePositions = new Float32Array(posAttr.array);
     const creaseOffsets = new Float32Array(posAttr.count * 3);
 
-    // Find the vertex closest to the wax seal anchor (0, -1.68)
     let sealAnchorIdx = 0;
     let bestDist = Infinity;
     for (let i = 0; i < posAttr.count; i += 1) {
@@ -182,19 +208,36 @@ export default function ThreePaperCard({
     paperMesh.receiveShadow = true;
     cardGroup.add(paperMesh);
 
-    // Plain Solid Dark-Red 3D Wax Seal Mesh (#7f1d1d, low roughness 0.26, zero symbols)
+    // 350gsm Cardstock Edge Thickness Mesh (tinted to match theme paper)
+    const activeTheme = getTheme(themeId);
+    const edgeGeo = new THREE.BoxGeometry(CARD_W, CARD_H, 0.024);
+    const edgeMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(activeTheme.swatch || '#FBF6EC'),
+      roughness: 0.9,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0,
+    });
+    const edgeMesh = new THREE.Mesh(edgeGeo, edgeMat);
+    edgeMesh.position.set(0, 0, -0.013);
+    edgeMesh.castShadow = true;
+    cardGroup.add(edgeMesh);
+
+    // Poured Wax Seal Mesh (#7f1d1d, clearcoat gloss, zero symbols)
     const waxGeo = createOrganicWaxGeometry();
-    const waxMat = new THREE.MeshStandardMaterial({
+    const waxMat = new THREE.MeshPhysicalMaterial({
       color: 0x7f1d1d,
-      roughness: 0.26,
+      roughness: 0.22,
       metalness: 0.06,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.14,
     });
     const waxMesh = new THREE.Mesh(waxGeo, waxMat);
     waxMesh.castShadow = true;
     waxMesh.receiveShadow = true;
     cardGroup.add(waxMesh);
 
-    // Precompute crumpled normals at ~8% relief so flat card retains faint paper-fold memory
+    // Precompute ~8% residual crease normals for unfolded cardstock
     const crumpledNormals = new Float32Array(posAttr.count * 3);
     for (let i = 0; i < posAttr.count; i += 1) {
       const bx = basePositions[i * 3];
@@ -204,15 +247,13 @@ export default function ThreePaperCard({
     paperGeo.computeVertexNormals();
     crumpledNormals.set(paperGeo.attributes.normal.array);
 
-    // Helper to apply vertex displacement for progress in [0, 1]
     const applyPaperState = (progress) => {
-      const sweepY = 2.45 - progress * 4.9; // +2.45 (top) -> -2.45 (bottom)
+      const sweepY = 2.45 - progress * 4.9;
       for (let i = 0; i < posAttr.count; i += 1) {
         const bx = basePositions[i * 3];
         const by = basePositions[i * 3 + 1];
         const bz = basePositions[i * 3 + 2];
 
-        // Above sweepY, localCrumple relaxes smoothly to 0
         const localFlat = clamp((by - sweepY) / 0.78, 0, 1);
         const localCrumple = 1 - localFlat;
 
@@ -226,7 +267,6 @@ export default function ThreePaperCard({
       posAttr.needsUpdate = true;
       paperGeo.computeVertexNormals();
 
-      // Retain ~8% subtle crease-line normal relief when flat (z = 0)
       if (progress >= 1) {
         const normAttr = paperGeo.attributes.normal;
         for (let i = 0; i < normAttr.count; i += 1) {
@@ -239,13 +279,13 @@ export default function ThreePaperCard({
         normAttr.needsUpdate = true;
       }
 
-      // Pin the 3D wax seal to the bottom-center paper vertex
+      edgeMat.opacity = clamp((progress - 0.84) / 0.16, 0, 1);
+
       const sx = posAttr.getX(sealAnchorIdx);
       const sy = posAttr.getY(sealAnchorIdx);
       const sz = posAttr.getZ(sealAnchorIdx);
-      waxMesh.position.set(sx, sy, sz + 0.02);
+      waxMesh.position.set(sx, sy, sz + 0.021);
 
-      // Update pressing highlight light
       if (progress > 0 && progress < 1) {
         sweepLight.position.set(0, sweepY, 1.05);
         sweepLight.intensity = Math.sin(progress * Math.PI) * 1.4;
@@ -254,13 +294,20 @@ export default function ThreePaperCard({
       }
     };
 
-    // Start in fully crumpled state (progress = 0)
     applyPaperState(0);
 
-    // Subtle pointer tilt state after ironing
-    const targetTilt = { rx: 0.06, ry: 0 };
-    const currentTilt = { rx: 0.06, ry: 0 };
+    const targetTilt = { rx: 0.05, ry: 0 };
+    const currentTilt = { rx: 0.05, ry: 0 };
     let isFlat = false;
+    let ironStart = null;
+    let completedFired = false;
+
+    startUnfoldRef.current = () => {
+      if (ironStart === null && !isFlat) {
+        ironStart = performance.now();
+        setStage('ironing');
+      }
+    };
 
     const updateTiltFromClient = (clientX, clientY) => {
       if (!isFlat) return;
@@ -292,7 +339,6 @@ export default function ThreePaperCard({
     container.addEventListener('touchend', resetTilt);
     container.addEventListener('touchcancel', resetTilt);
 
-    // ResizeObserver for crisp responsive rendering
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const w = Math.max(1, Math.floor(entry.contentRect.width));
@@ -306,11 +352,21 @@ export default function ThreePaperCard({
 
     let colorTex = null;
     let bumpTex = null;
-    let ironStart = null;
-    let completedFired = false;
 
     const animate = (now) => {
       if (disposed) return;
+
+      // Drift crimson depth motes & apply tilt parallax
+      const mPos = moteGeo.attributes.position;
+      for (let i = 0; i < moteCount; i += 1) {
+        let mx = mPos.getX(i) + moteVel[i * 2];
+        let my = mPos.getY(i) + moteVel[i * 2 + 1];
+        if (my > 4.4) my = -4.4;
+        if (mx > 3.8) mx = -3.8;
+        if (mx < -3.8) mx = 3.8;
+        mPos.setXY(i, mx, my);
+      }
+      mPos.needsUpdate = true;
 
       if (ironStart !== null && !isFlat) {
         const elapsed = now - ironStart;
@@ -320,6 +376,7 @@ export default function ThreePaperCard({
 
         if (rawT >= 1) {
           isFlat = true;
+          setStage('flat');
           if (!completedFired) {
             completedFired = true;
             onCompleteRef.current?.();
@@ -332,6 +389,8 @@ export default function ThreePaperCard({
         currentTilt.ry += (targetTilt.ry - currentTilt.ry) * 0.08;
         cardGroup.rotation.x = currentTilt.rx;
         cardGroup.rotation.y = currentTilt.ry;
+        motePoints.position.x = -currentTilt.ry * 0.45;
+        motePoints.position.y = currentTilt.rx * 0.45;
       } else {
         cardGroup.rotation.x = 0.08;
         cardGroup.rotation.y = -0.04;
@@ -341,7 +400,6 @@ export default function ThreePaperCard({
       rafId = requestAnimationFrame(animate);
     };
 
-    // Build High-DPI Card Texture after fonts load, then start 0.8s hold + 3.0s sweep
     buildCardTexture({
       recipientName,
       senderName,
@@ -365,17 +423,10 @@ export default function ThreePaperCard({
       paperMat.needsUpdate = true;
 
       rafId = requestAnimationFrame(animate);
-
-      holdTimer = setTimeout(() => {
-        if (!disposed) {
-          ironStart = performance.now();
-        }
-      }, HOLD_MS);
     });
 
     return () => {
       disposed = true;
-      if (holdTimer) clearTimeout(holdTimer);
       if (rafId) cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       container.removeEventListener('pointermove', handlePointerMove);
@@ -387,10 +438,14 @@ export default function ThreePaperCard({
 
       paperGeo.dispose();
       paperMat.dispose();
+      edgeGeo.dispose();
+      edgeMat.dispose();
       waxGeo.dispose();
       waxMat.dispose();
       floorGeo.dispose();
       floorMat.dispose();
+      moteGeo.dispose();
+      moteMat.dispose();
       if (colorTex) colorTex.dispose();
       if (bumpTex) bumpTex.dispose();
       renderer.dispose();
@@ -402,10 +457,20 @@ export default function ThreePaperCard({
   }, [recipientName, senderName, message, themeId, font, stickers, replayKey]);
 
   return (
-    <div
-      ref={mountRef}
-      className="relative mx-auto w-full aspect-[4/5] touch-pan-y"
-      aria-label="3D Birthday Card"
-    />
+    <div className="relative w-full">
+      <div
+        ref={mountRef}
+        onClick={() => stage === 'crumpled' && startUnfoldRef.current?.()}
+        className={`relative mx-auto w-full aspect-[4/5] touch-pan-y ${
+          stage === 'crumpled' ? 'cursor-pointer' : ''
+        }`}
+        aria-label="3D Birthday Card"
+      />
+      {stage === 'crumpled' && (
+        <p className="mt-1 text-center text-xs font-medium uppercase tracking-[0.22em] text-[#F5E6E8]/80 animate-pulse">
+          Tap to Unfold
+        </p>
+      )}
+    </div>
   );
 }
