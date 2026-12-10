@@ -287,7 +287,7 @@ export default function CreatorStudio() {
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
+      setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
     }
@@ -747,46 +747,45 @@ export default function CreatorStudio() {
             </button>
 
             {shareUrl && (
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/95 p-4 sm:p-5 space-y-3 shadow-md">
-                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
-                  Your Birthday Letter is Ready
-                </p>
-
-                <div className="flex items-center gap-2">
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-2 rounded-full border border-[#fda4af]/25 bg-[#1b060b]/90 p-1.5 pl-4 shadow-xl backdrop-blur-md">
                   <input
                     type="text"
                     readOnly
                     value={shareUrl}
-                    className="flex-1 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs sm:text-sm text-[#2B2623] outline-none"
+                    aria-label="Shareable wish link"
+                    className="min-w-0 flex-1 bg-transparent text-xs sm:text-sm text-[#fff1f2] outline-none selection:bg-[#be123c]"
                   />
                   <button
                     type="button"
                     onClick={handleCopyLink}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs sm:text-sm font-medium text-white transition hover:bg-emerald-800"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#be123c] px-4 py-2 text-xs sm:text-sm font-medium text-white transition hover:bg-[#9f1239] active:scale-95"
                   >
                     {copied ? (
                       <>
-                        <Check className="h-4 w-4" />
+                        <Check className="h-3.5 w-3.5" />
                         Copied
                       </>
                     ) : (
                       <>
-                        <Copy className="h-4 w-4" />
-                        Copy
+                        <Copy className="h-3.5 w-3.5" />
+                        Copy Link
                       </>
                     )}
                   </button>
                 </div>
 
-                <a
-                  href={shareUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-300 bg-white px-4 py-2.5 text-xs sm:text-sm font-medium text-emerald-900 transition hover:bg-emerald-50"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  Preview as Friend
-                </a>
+                <div className="text-center">
+                  <a
+                    href={shareUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F5E6E8]/80 underline-offset-4 transition hover:text-white hover:underline"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Preview as Friend
+                  </a>
+                </div>
               </div>
             )}
           </div>

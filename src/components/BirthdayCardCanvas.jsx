@@ -220,6 +220,27 @@ export default function BirthdayCardCanvas({
         className={`relative w-full aspect-[4/5] rounded-2xl border shadow-[0_32px_80px_rgba(0,0,0,0.55)] overflow-hidden select-none transition-colors duration-300 ${theme.cardBg} ${theme.cardBorder}`}
         style={{ containerType: 'inline-size' }}
       >
+        {/* Fine-grain matte cardstock texture overlay */}
+        <svg
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 h-full w-full ${
+            theme.isDark
+              ? 'opacity-[0.06] mix-blend-soft-light'
+              : 'opacity-[0.045] mix-blend-multiply'
+          }`}
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <filter id="cardstock-matte-grain">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.92"
+              numOctaves="3"
+              stitchTiles="stitch"
+            />
+          </filter>
+          <rect width="100%" height="100%" filter="url(#cardstock-matte-grain)" />
+        </svg>
+
         {/* Soft Metallic Light Sheen across card surface */}
         {interactiveTilt && (
           <div
@@ -231,13 +252,25 @@ export default function BirthdayCardCanvas({
           />
         )}
 
-        {/* Double-line ornamental stationery frame */}
+        {/* Double-line ornamental stationery frame with debossed inner highlight */}
         <div
           className={`pointer-events-none absolute inset-3 sm:inset-4 rounded-xl border ${theme.outerFrame}`}
         />
         <div
           className={`pointer-events-none absolute inset-[17px] sm:inset-[22px] rounded-lg border ${theme.innerFrame}`}
+          style={{
+            boxShadow: theme.isDark
+              ? 'inset 0 1px 1px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.06)'
+              : 'inset 0 1px 1px rgba(0, 0, 0, 0.08), 0 1px 0 rgba(255, 255, 255, 0.78)',
+          }}
         />
+
+        {/* Minimalist Corner Date Stamp */}
+        <span
+          className={`pointer-events-none absolute top-[23px] right-7 sm:top-[30px] sm:right-9 z-10 font-courier text-[9px] sm:text-[10px] tracking-[0.14em] opacity-55 ${theme.eyebrowText}`}
+        >
+          15 . 12 . 2026
+        </span>
 
         {/* Card Typography Content */}
         <div className="relative z-10 flex h-full flex-col justify-between px-7 py-7 sm:px-10 sm:py-9 pointer-events-none">
@@ -302,14 +335,17 @@ export default function BirthdayCardCanvas({
               </p>
             )}
 
-            {/* Plain Solid Dark-Red Wax Dot (fixed across all themes & fonts) */}
+            {/* Plain Solid Dark-Red Wax Dot (organic rim, fixed across all themes & fonts) */}
             <div className="mt-3 flex justify-center">
               <div
                 style={{
+                  borderRadius: '48% 52% 50% 50% / 50% 48% 52% 50%',
                   background:
-                    'radial-gradient(circle at 32% 30%, #991b1b 0%, #881313 48%, #7f1d1d 80%, #450a0a 100%)',
+                    'radial-gradient(circle at 34% 30%, #991b1b 0%, #881313 46%, #7f1d1d 78%, #450a0a 100%)',
+                  boxShadow:
+                    'inset 0 2px 4px rgba(255, 200, 200, 0.22), inset 0 -3px 5px rgba(35, 5, 5, 0.7), 0 3px 8px rgba(0, 0, 0, 0.38), 0 0 0 1.5px rgba(69, 10, 10, 0.55)',
                 }}
-                className="h-7 w-7 rounded-full border border-[#5c1111]/80 shadow-[0_4px_12px_rgba(0,0,0,0.32)] ring-1 ring-black/15"
+                className="h-7 w-7"
               />
             </div>
           </div>

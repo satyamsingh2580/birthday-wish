@@ -156,10 +156,13 @@ export default function CrumpledPaperReveal({
             {/* Plain Solid Dark-Red Wax Dot in the center */}
             <div
               style={{
+                borderRadius: '48% 52% 50% 50% / 50% 48% 52% 50%',
                 background:
-                  'radial-gradient(circle at 32% 30%, #991b1b 0%, #881313 48%, #7f1d1d 78%, #450a0a 100%)',
+                  'radial-gradient(circle at 34% 30%, #991b1b 0%, #881313 48%, #7f1d1d 78%, #450a0a 100%)',
+                boxShadow:
+                  'inset 0 2px 5px rgba(255, 200, 200, 0.22), inset 0 -3px 6px rgba(35, 5, 5, 0.72), 0 6px 16px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(69, 10, 10, 0.6)',
               }}
-              className="animate-seal-pulse absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#5c1111]/85 ring-2 ring-white/15 transition-transform duration-300 group-hover:scale-110"
+              className="animate-seal-pulse absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 transition-transform duration-300 group-hover:scale-110"
             />
           </div>
         </button>

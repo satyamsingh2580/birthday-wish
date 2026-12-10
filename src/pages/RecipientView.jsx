@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { RotateCcw } from 'lucide-react';
+import { MailOpen, RotateCcw } from 'lucide-react';
 import AtmosphericBackdrop from '../components/AtmosphericBackdrop';
 import BirthdayCardCanvas from '../components/BirthdayCardCanvas';
 import CrumpledPaperReveal from '../components/CrumpledPaperReveal';
@@ -11,6 +11,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 export default function RecipientView() {
   const { id } = useParams();
+  const letterSectionRef = useRef(null);
   const [wish, setWish] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -70,6 +71,10 @@ export default function RecipientView() {
     [wish?.font]
   );
 
+  const scrollToLetter = () => {
+    letterSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   if (loading) {
     return (
       <AtmosphericBackdrop>
@@ -93,11 +98,12 @@ export default function RecipientView() {
   }
 
   const isFlat = revealPhase === 'flat';
+  const hasLetter = resolvedLetterUrls.length > 0;
 
   return (
     <AtmosphericBackdrop>
-      <div className="min-h-screen px-4 py-8 sm:px-6 sm:py-12 flex flex-col items-center justify-center">
-        <div className="w-full max-w-[440px]">
+      <div className="min-h-screen px-3.5 py-6 sm:px-6 sm:py-12 flex flex-col items-center justify-center">
+        <div className="w-full max-w-[365px] sm:max-w-[430px]">
           <CrumpledPaperReveal
             phase={revealPhase}
             recipientName={wish.recipient_name}
@@ -117,13 +123,28 @@ export default function RecipientView() {
             />
           </CrumpledPaperReveal>
 
-          {/* Discreet Fold & Replay button near bottom-right corner */}
+          {/* Balanced action row directly beneath the unfolded card */}
           {isFlat && (
-            <div className="mt-3 flex justify-end">
+            <div
+              className={`mt-4 flex flex-wrap items-center gap-2.5 ${
+                hasLetter ? 'justify-between' : 'justify-end'
+              }`}
+            >
+              {hasLetter && (
+                <button
+                  type="button"
+                  onClick={scrollToLetter}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#fda4af]/30 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-[#fff1f2] backdrop-blur-md transition hover:border-[#fda4af]/55 hover:bg-white/15 active:scale-95"
+                >
+                  <MailOpen className="h-3.5 w-3.5 text-[#fda4af]" />
+                  Open Handwritten Letter
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setRevealPhase('crumpled')}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/30 px-3 py-1.5 text-[11px] font-medium text-[#F5E6E8]/75 backdrop-blur-sm transition hover:border-white/30 hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/30 px-3 py-1.5 text-xs font-medium text-[#F5E6E8]/80 backdrop-blur-sm transition hover:border-white/30 hover:text-white active:scale-95"
               >
                 <RotateCcw className="h-3 w-3" />
                 Fold &amp; Replay
@@ -133,8 +154,11 @@ export default function RecipientView() {
         </div>
 
         {/* Separate Handwritten Letter Attachment (appears cleanly once card finishes ironing out) */}
-        {isFlat && resolvedLetterUrls.length > 0 && (
-          <section className="mt-10 w-full max-w-2xl space-y-4 pb-8 animate-modal-spring">
+        {isFlat && hasLetter && (
+          <section
+            ref={letterSectionRef}
+            className="mt-10 w-full max-w-2xl space-y-4 pb-8 scroll-mt-6 animate-modal-spring"
+          >
             <div className="text-center">
               <p className="text-[11px] uppercase tracking-[0.26em] font-semibold text-[#F5E6E8]/75">
                 Handwritten Letter
