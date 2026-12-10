@@ -1,261 +1,320 @@
-import React, { useEffect, useRef } from 'react';
-import { getTheme } from '../constants/themes';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
-const BALL_PALETTES = {
-  parchment: {
-    base: '#F3E7D2',
-    light: '#FDF8EE',
-    mid: '#E6D4B7',
-    shadow: '#CBB38E',
-    deep: '#AD9168',
-    crease: 'rgba(92, 68, 38, 0.34)',
+const HOLD_DURATION_MS = 700;
+const UNFOLD_DURATION_MS = 3400;
+
+const clamp = (val, min, max) => Math.min(max, Math.max(min, val));
+const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+
+// 4 horizontal/diagonal hinged paper zones from top (0%) to bottom (100%)
+const FOLD_ZONES = [
+  {
+    id: 'z1',
+    top: '0%',
+    height: '27%',
+    center: 0.135,
+    rx: 14,
+    ry: -8,
+    tz: 16,
+    ridgeGradient:
+      'linear-gradient(155deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.08) 45%, rgba(0,0,0,0) 100%)',
+    valleyGradient:
+      'linear-gradient(172deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.34) 72%, rgba(0,0,0,0.48) 100%)',
+    creaseLine: 'M0,88 Q180,66 400,96',
   },
-  starlit: {
-    base: '#241C38',
-    light: '#362B52',
-    mid: '#1D162E',
-    shadow: '#150F23',
-    deep: '#0D0917',
-    crease: 'rgba(226, 195, 125, 0.24)',
+  {
+    id: 'z2',
+    top: '25%',
+    height: '27%',
+    center: 0.385,
+    rx: -16,
+    ry: 10,
+    tz: 22,
+    ridgeGradient:
+      'linear-gradient(205deg, rgba(255,255,255,0.46) 0%, rgba(255,255,255,0.05) 55%, rgba(0,0,0,0) 100%)',
+    valleyGradient:
+      'linear-gradient(185deg, rgba(0,0,0,0.38) 0%, rgba(0,0,0,0.12) 48%, rgba(0,0,0,0.36) 100%)',
+    creaseLine: 'M0,96 L190,68 L400,90',
   },
-  sage: {
-    base: '#E3ECD9',
-    light: '#F3F7EE',
-    mid: '#CFDDC4',
-    shadow: '#B2C5A5',
-    deep: '#8FA681',
-    crease: 'rgba(54, 78, 50, 0.28)',
+  {
+    id: 'z3',
+    top: '50%',
+    height: '27%',
+    center: 0.635,
+    rx: 15,
+    ry: -11,
+    tz: 18,
+    ridgeGradient:
+      'linear-gradient(148deg, rgba(255,255,255,0.40) 0%, rgba(255,255,255,0.06) 52%, rgba(0,0,0,0) 100%)',
+    valleyGradient:
+      'linear-gradient(176deg, rgba(0,0,0,0.32) 0%, rgba(0,0,0,0.10) 55%, rgba(0,0,0,0.42) 100%)',
+    creaseLine: 'M0,78 L215,98 L400,72',
   },
-  rosewater: {
-    base: '#F7DFE4',
-    light: '#FFF4F6',
-    mid: '#ECC7CF',
-    shadow: '#D5A4B0',
-    deep: '#BA808E',
-    crease: 'rgba(110, 48, 58, 0.28)',
+  {
+    id: 'z4',
+    top: '75%',
+    height: '25%',
+    center: 0.875,
+    rx: -13,
+    ry: 7,
+    tz: 12,
+    ridgeGradient:
+      'linear-gradient(195deg, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0.04) 55%, rgba(0,0,0,0) 100%)',
+    valleyGradient:
+      'linear-gradient(182deg, rgba(0,0,0,0.36) 0%, rgba(0,0,0,0.14) 60%, rgba(0,0,0,0.22) 100%)',
+    creaseLine: 'M0,18 L210,36 L400,12',
   },
-  midnight: {
-    base: '#1A2540',
-    light: '#28385E',
-    mid: '#141D33',
-    shadow: '#0E1526',
-    deep: '#080D18',
-    crease: 'rgba(231, 169, 91, 0.24)',
-  },
-  sunset: {
-    base: '#FCE1D2',
-    light: '#FFF4ED',
-    mid: '#F2C9B5',
-    shadow: '#DBA58C',
-    deep: '#BE8167',
-    crease: 'rgba(122, 54, 38, 0.28)',
-  },
-};
+];
 
 export default function CrumpledPaperReveal({
-  phase,
-  recipientName,
-  themeId = 'parchment',
-  onUnfoldStart,
-  onPhaseChange,
+  replayKey = 0,
+  onComplete,
   children,
 }) {
-  const timersRef = useRef([]);
-  const theme = getTheme(themeId);
-  const palette = BALL_PALETTES[theme.id] || BALL_PALETTES.parchment;
+  const rawFilterId = useId().replace(/:/g, '');
+  const filterId = `paper-crumple-warp-${rawFilterId}`;
+
+  // progress: 0 (fully crumpled) -> 1 (100% ironed flat)
+  const [progress, setProgress] = useState(0);
+  const [isFlat, setIsFlat] = useState(false);
+  const rafRef = useRef(null);
+  const holdTimerRef = useRef(null);
 
   useEffect(() => {
+    setProgress(0);
+    setIsFlat(false);
+
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+
+    holdTimerRef.current = setTimeout(() => {
+      const startTime = performance.now();
+
+      const tick = (now) => {
+        const elapsed = now - startTime;
+        const rawT = clamp(elapsed / UNFOLD_DURATION_MS, 0, 1);
+        const eased = easeOutCubic(rawT);
+        setProgress(eased);
+
+        if (rawT < 1) {
+          rafRef.current = requestAnimationFrame(tick);
+        } else {
+          setProgress(1);
+          setIsFlat(true);
+          onComplete?.();
+        }
+      };
+
+      rafRef.current = requestAnimationFrame(tick);
+    }, HOLD_DURATION_MS);
+
     return () => {
-      timersRef.current.forEach((t) => clearTimeout(t));
+      if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, []);
+  }, [replayKey]);
 
-  const handleTapBall = () => {
-    if (phase !== 'crumpled') return;
-    timersRef.current.forEach((t) => clearTimeout(t));
-    timersRef.current = [];
+  // Sweep front moves from -0.10 (above top) to 1.15 (past bottom)
+  const sweepY = -0.1 + progress * 1.25;
+  const globalCrumple = 1 - progress;
 
-    onUnfoldStart?.();
-    onPhaseChange?.('unfolding');
+  // SVG displacementMap scale: 18 when crumpled -> 0 when flat
+  const displacementScale = isFlat ? 0 : Number((18 * globalCrumple).toFixed(2));
 
-    const t1 = setTimeout(() => {
-      onPhaseChange?.('ironing');
-    }, 680);
+  // Overall sheet 3D lift & contact shadow transition
+  const overallScale = 0.91 + 0.09 * progress;
+  const overallRotateX = (7.5 * globalCrumple).toFixed(2);
+  const overallRotateY = (-5.5 * globalCrumple).toFixed(2);
+  const overallTranslateY = (14 * globalCrumple).toFixed(1);
 
-    const t2 = setTimeout(() => {
-      onPhaseChange?.('flat');
-    }, 1580);
+  // Progressive edge straightening driven by sweepY at each vertical level
+  const zoneCrumpleAt = (yNorm) =>
+    1 - clamp((sweepY - (yNorm - 0.16)) / 0.26, 0, 1);
 
-    timersRef.current = [t1, t2];
-  };
+  const cTop = zoneCrumpleAt(0.05);
+  const cUpper = zoneCrumpleAt(0.32);
+  const cMid = zoneCrumpleAt(0.58);
+  const cLower = zoneCrumpleAt(0.84);
+  const cBot = zoneCrumpleAt(0.98);
 
-  if (phase === 'crumpled') {
-    return (
-      <div className="relative flex min-h-[78vh] w-full flex-col items-center justify-center px-4 py-10">
-        {recipientName && (
-          <p className="mb-6 text-[11px] font-medium uppercase tracking-[0.26em] text-[#F5E6E8]/75">
-            For {recipientName}
-          </p>
-        )}
+  const clipPolygon = isFlat
+    ? undefined
+    : `polygon(
+        ${(2.6 * cTop).toFixed(2)}% ${(2.2 * cTop).toFixed(2)}%,
+        50% ${(3.2 * cTop).toFixed(2)}%,
+        ${(100 - 2.4 * cTop).toFixed(2)}% ${(1.8 * cTop).toFixed(2)}%,
+        ${(100 - 0.8 * cUpper).toFixed(2)}% 32%,
+        ${(100 - 2.8 * cMid).toFixed(2)}% 58%,
+        ${(100 - 1.2 * cLower).toFixed(2)}% 84%,
+        ${(100 - 2.6 * cBot).toFixed(2)}% ${(100 - 2.0 * cBot).toFixed(2)}%,
+        52% ${(100 - 3.0 * cBot).toFixed(2)}%,
+        ${(2.4 * cBot).toFixed(2)}% ${(100 - 1.8 * cBot).toFixed(2)}%,
+        ${(1.2 * cLower).toFixed(2)}% 84%,
+        ${(2.9 * cMid).toFixed(2)}% 58%,
+        ${(0.9 * cUpper).toFixed(2)}% 32%
+      )`;
 
-        <button
-          type="button"
-          onClick={handleTapBall}
-          aria-label={`Tap to unfold birthday letter for ${recipientName || 'you'}`}
-          className="group relative flex items-center justify-center focus:outline-none animate-float-slow cursor-pointer"
-        >
-          {/* Crimson Backlight Halo */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -inset-8 rounded-full blur-3xl opacity-80 transition-opacity duration-500 group-hover:opacity-100"
-            style={{ backgroundColor: 'rgba(225, 29, 72, 0.35)' }}
-          />
-
-          {/* Sculpted Irregular Polygon-Faceted Crumpled Paper Ball */}
-          <div className="relative h-60 w-60 sm:h-68 sm:w-68 transition-transform duration-300 group-hover:scale-[1.04] active:scale-95">
-            <svg
-              viewBox="0 0 280 280"
-              className="h-full w-full drop-shadow-[0_28px_45px_rgba(0,0,0,0.75)]"
-            >
-              {/* Outer irregular silhouette */}
-              <polygon
-                points="142,20 198,36 244,76 258,136 242,198 196,246 138,260 76,244 34,196 22,134 42,74 88,32"
-                fill={palette.base}
-              />
-
-              {/* Faceted crumpled polygons (highlights, midtones, deep folds) */}
-              <polygon points="142,20 198,36 154,96 102,78" fill={palette.light} />
-              <polygon points="88,32 142,20 102,78 62,92" fill={palette.mid} />
-              <polygon points="198,36 244,76 196,112 154,96" fill={palette.shadow} />
-              <polygon points="42,74 88,32 62,92 38,128" fill={palette.light} />
-              <polygon points="244,76 258,136 208,148 196,112" fill={palette.mid} />
-              <polygon points="102,78 154,96 138,144 86,126" fill={palette.base} />
-              <polygon points="154,96 196,112 184,162 138,144" fill={palette.light} />
-              <polygon points="62,92 102,78 86,126 48,146" fill={palette.shadow} />
-              <polygon points="22,134 42,74 38,128 48,146" fill={palette.deep} />
-              <polygon points="196,112 208,148 242,198 184,162" fill={palette.deep} />
-              <polygon points="258,136 242,198 208,148" fill={palette.shadow} />
-              <polygon points="86,126 138,144 118,196 68,184" fill={palette.mid} />
-              <polygon points="138,144 184,162 168,212 118,196" fill={palette.shadow} />
-              <polygon points="22,134 48,146 68,184 34,196" fill={palette.mid} />
-              <polygon points="184,162 242,198 196,246 168,212" fill={palette.light} />
-              <polygon points="34,196 68,184 118,196 76,244" fill={palette.shadow} />
-              <polygon points="118,196 168,212 138,260 76,244" fill={palette.base} />
-              <polygon points="168,212 196,246 138,260" fill={palette.deep} />
-
-              {/* Crisp angular crease lines */}
-              <g stroke={palette.crease} strokeWidth="1.35" strokeLinejoin="round" fill="none">
-                <polyline points="142,20 102,78 154,96 198,36" />
-                <polyline points="88,32 62,92 102,78 138,144 154,96 196,112 244,76" />
-                <polyline points="42,74 62,92 86,126 138,144 184,162 208,148 258,136" />
-                <polyline points="22,134 48,146 86,126 68,184 118,196 168,212 184,162 242,198" />
-                <polyline points="34,196 68,184 76,244 118,196 138,260 168,212 196,246" />
-              </g>
-            </svg>
-
-            {/* Plain Solid Dark-Red Wax Dot in the center */}
-            <div
-              style={{
-                borderRadius: '48% 52% 50% 50% / 50% 48% 52% 50%',
-                background:
-                  'radial-gradient(circle at 34% 30%, #991b1b 0%, #881313 48%, #7f1d1d 78%, #450a0a 100%)',
-                boxShadow:
-                  'inset 0 2px 5px rgba(255, 200, 200, 0.22), inset 0 -3px 6px rgba(35, 5, 5, 0.72), 0 6px 16px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(69, 10, 10, 0.6)',
-              }}
-              className="animate-seal-pulse absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 transition-transform duration-300 group-hover:scale-110"
-            />
-          </div>
-        </button>
-
-        <p className="mt-6 text-xs font-medium uppercase tracking-[0.22em] text-[#F5E6E8]/85">
-          Tap to Unfold
-        </p>
-      </div>
-    );
-  }
-
-  const isUnfolding = phase === 'unfolding';
-  const isIroning = phase === 'ironing';
-  const isFlat = phase === 'flat';
+  const sweepTopPercent = clamp(sweepY * 100, -8, 108);
+  const sweepOpacity =
+    !isFlat && progress > 0.01 && progress < 0.99
+      ? Math.sin(clamp(progress, 0, 1) * Math.PI) * 0.95
+      : 0;
 
   return (
-    <div className="relative w-full">
+    <div className="relative w-full" style={{ perspective: '1400px' }}>
+      {/* Inline SVG Displacement Filter for real paper & ink crease distortion */}
+      {!isFlat && (
+        <svg className="pointer-events-none absolute h-0 w-0" aria-hidden="true">
+          <defs>
+            <filter id={filterId} x="-8%" y="-8%" width="116%" height="116%">
+              <feTurbulence
+                type="fractalNoise"
+                baseFrequency="0.016 0.024"
+                numOctaves="3"
+                seed="7"
+                result="crumpleNoise"
+              />
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="crumpleNoise"
+                scale={displacementScale}
+                xChannelSelector="R"
+                yChannelSelector="G"
+              />
+            </filter>
+          </defs>
+        </svg>
+      )}
+
       {/* Crimson Backlight Bloom */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-6 rounded-3xl blur-3xl opacity-80 transition-opacity duration-500"
-        style={{ backgroundColor: 'rgba(225, 29, 72, 0.32)' }}
+        className="pointer-events-none absolute -inset-6 rounded-3xl blur-3xl transition-opacity duration-700"
+        style={{
+          backgroundColor: 'rgba(225, 29, 72, 0.30)',
+          opacity: 0.55 + 0.3 * progress,
+        }}
       />
 
-      {/* Stage 2: Unfolding & Top-to-Bottom Ironing Wrapper */}
+      {/* Lifted -> Contact Shadow & 3D Sheet Container */}
       <div
-        className={`relative transition-[clip-path] duration-700 ease-out ${
-          isUnfolding ? 'animate-unfold-ball' : ''
-        } ${isIroning ? 'animate-iron-flatten' : ''}`}
-        style={
-          isUnfolding
-            ? {
-                clipPath:
-                  'polygon(2% 1%, 48% 0%, 98% 2%, 100% 34%, 97% 68%, 99% 98%, 54% 100%, 2% 98%, 0% 62%, 3% 28%)',
-              }
-            : {
-                clipPath: 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)',
-              }
-        }
+        style={{
+          transformStyle: 'preserve-3d',
+          transform: isFlat
+            ? 'none'
+            : `translate3d(0, ${overallTranslateY}px, 0) scale(${overallScale.toFixed(4)}) rotateX(${overallRotateX}deg) rotateY(${overallRotateY}deg)`,
+          clipPath: clipPolygon,
+          boxShadow: isFlat
+            ? '0 22px 50px rgba(0, 0, 0, 0.55)'
+            : `0 ${(28 * globalCrumple + 22).toFixed(0)}px ${(65 * globalCrumple + 45).toFixed(0)}px rgba(0, 0, 0, ${(0.72 - 0.17 * progress).toFixed(2)})`,
+        }}
+        className="relative rounded-2xl"
       >
-        {children}
+        {/* Physical Ink & Paper Warp applied to the card while crumpled */}
+        <div
+          style={{
+            filter: !isFlat && displacementScale > 0.08 ? `url(#${filterId})` : 'none',
+          }}
+        >
+          {children}
+        </div>
 
-        {/* Heavy SVG Crease-Shadow Overlay (fades out as iron passes) */}
+        {/* 4 Hinged 3D Paper Zones (overhead ridge highlights & dark valley crease shadows) */}
         {!isFlat && (
-          <svg
-            viewBox="0 0 400 500"
-            preserveAspectRatio="none"
-            className={`pointer-events-none absolute inset-0 z-30 h-full w-full rounded-2xl ${
-              isIroning ? 'animate-crease-fade' : 'opacity-85'
-            }`}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-2xl"
+            style={{ transformStyle: 'preserve-3d' }}
           >
-            {/* Subtle fold facet shadows */}
-            <polygon points="0,0 210,165 0,240" fill="rgba(0,0,0,0.12)" />
-            <polygon points="400,0 210,165 400,260" fill="rgba(255,255,255,0.08)" />
-            <polygon points="0,240 210,165 180,355 0,500" fill="rgba(0,0,0,0.09)" />
-            <polygon points="400,260 180,355 400,500" fill="rgba(0,0,0,0.14)" />
+            {FOLD_ZONES.map((zone) => {
+              const zCrumple = zoneCrumpleAt(zone.center);
+              if (zCrumple <= 0.005) return null;
 
-            {/* Angular crease lines */}
-            <g
-              stroke="rgba(0,0,0,0.28)"
-              strokeWidth="1.4"
-              fill="none"
+              return (
+                <div
+                  key={zone.id}
+                  style={{
+                    top: zone.top,
+                    height: zone.height,
+                    opacity: zCrumple,
+                    transform: `perspective(1400px) rotateX(${(zone.rx * zCrumple).toFixed(2)}deg) rotateY(${(zone.ry * zCrumple).toFixed(2)}deg) translateZ(${(zone.tz * zCrumple).toFixed(1)}px)`,
+                  }}
+                  className="absolute inset-x-0"
+                >
+                  {/* Valley shadow (dark crease) */}
+                  <div
+                    className="absolute inset-0 mix-blend-multiply"
+                    style={{ background: zone.valleyGradient }}
+                  />
+                  {/* Ridge highlight (overhead light catching fold) */}
+                  <div
+                    className="absolute inset-0 mix-blend-soft-light"
+                    style={{ background: zone.ridgeGradient }}
+                  />
+                  {/* Sharp fold line */}
+                  <svg
+                    viewBox="0 0 400 100"
+                    preserveAspectRatio="none"
+                    className="absolute inset-0 h-full w-full"
+                  >
+                    <path
+                      d={zone.creaseLine}
+                      stroke="rgba(0, 0, 0, 0.28)"
+                      strokeWidth="1.3"
+                      fill="none"
+                    />
+                    <path
+                      d={zone.creaseLine}
+                      stroke="rgba(255, 255, 255, 0.24)"
+                      strokeWidth="0.9"
+                      transform="translate(0, 1.5)"
+                      fill="none"
+                    />
+                  </svg>
+                </div>
+              );
+            })}
+
+            {/* Diagonal cross-creases that fade progressively */}
+            <svg
+              viewBox="0 0 400 500"
+              preserveAspectRatio="none"
+              className="absolute inset-0 h-full w-full"
+              style={{ opacity: globalCrumple * 0.85 }}
             >
-              <line x1="0" y1="120" x2="400" y2="190" />
-              <line x1="0" y1="310" x2="400" y2="255" />
-              <line x1="195" y1="0" x2="175" y2="500" />
-              <polyline points="0,0 210,165 400,40" />
-              <polyline points="0,460 180,355 400,500" />
-            </g>
-            <g
-              stroke="rgba(255,255,255,0.22)"
-              strokeWidth="1"
-              fill="none"
-            >
-              <line x1="0" y1="122" x2="400" y2="192" />
-              <line x1="0" y1="312" x2="400" y2="257" />
-              <line x1="197" y1="0" x2="177" y2="500" />
-            </g>
-          </svg>
+              <line
+                x1="15"
+                y1="0"
+                x2="240"
+                y2="500"
+                stroke="rgba(0,0,0,0.22)"
+                strokeWidth="1.2"
+              />
+              <line
+                x1="365"
+                y1="0"
+                x2="155"
+                y2="500"
+                stroke="rgba(0,0,0,0.2)"
+                strokeWidth="1.1"
+              />
+            </svg>
+          </div>
         )}
 
-        {/* Warm Light-Bar "Ironing" Sweep */}
-        {isIroning && (
-          <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden rounded-2xl">
-            <div
-              className="animate-iron-sweep absolute inset-x-0 h-16"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(255,244,246,0) 0%, rgba(255,241,242,0.55) 48%, rgba(253,164,175,0.28) 65%, rgba(255,244,246,0) 100%)',
-                boxShadow: '0 0 28px rgba(255, 241, 242, 0.45)',
-              }}
-            />
-          </div>
+        {/* Active Top-to-Bottom Pressing Highlight Band */}
+        {sweepOpacity > 0.01 && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 z-40 h-20 -translate-y-1/2"
+            style={{
+              top: `${sweepTopPercent.toFixed(2)}%`,
+              opacity: sweepOpacity,
+              background:
+                'linear-gradient(180deg, rgba(255,244,246,0) 0%, rgba(255,241,242,0.44) 46%, rgba(253,164,175,0.20) 64%, rgba(255,244,246,0) 100%)',
+              boxShadow: '0 0 26px rgba(255, 241, 242, 0.35)',
+            }}
+          />
         )}
       </div>
     </div>

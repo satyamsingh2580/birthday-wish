@@ -15,7 +15,8 @@ export default function RecipientView() {
   const [wish, setWish] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const [revealPhase, setRevealPhase] = useState('crumpled');
+  const [replayKey, setReplayKey] = useState(0);
+  const [isFlat, setIsFlat] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -44,6 +45,7 @@ export default function RecipientView() {
         setNotFound(true);
       } else {
         setWish(data);
+        setIsFlat(false);
       }
       setLoading(false);
     }
@@ -75,6 +77,11 @@ export default function RecipientView() {
     letterSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const handleReplay = () => {
+    setIsFlat(false);
+    setReplayKey((k) => k + 1);
+  };
+
   if (loading) {
     return (
       <AtmosphericBackdrop>
@@ -97,7 +104,6 @@ export default function RecipientView() {
     );
   }
 
-  const isFlat = revealPhase === 'flat';
   const hasLetter = resolvedLetterUrls.length > 0;
 
   return (
@@ -105,10 +111,8 @@ export default function RecipientView() {
       <div className="min-h-screen px-3.5 py-6 sm:px-6 sm:py-12 flex flex-col items-center justify-center">
         <div className="w-full max-w-[365px] sm:max-w-[430px]">
           <CrumpledPaperReveal
-            phase={revealPhase}
-            recipientName={wish.recipient_name}
-            themeId={wish.theme}
-            onPhaseChange={setRevealPhase}
+            replayKey={replayKey}
+            onComplete={() => setIsFlat(true)}
           >
             <BirthdayCardCanvas
               recipientName={wish.recipient_name}
@@ -143,7 +147,7 @@ export default function RecipientView() {
 
               <button
                 type="button"
-                onClick={() => setRevealPhase('crumpled')}
+                onClick={handleReplay}
                 className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/30 px-3 py-1.5 text-xs font-medium text-[#F5E6E8]/80 backdrop-blur-sm transition hover:border-white/30 hover:text-white active:scale-95"
               >
                 <RotateCcw className="h-3 w-3" />
