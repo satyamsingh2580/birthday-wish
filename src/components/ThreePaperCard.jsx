@@ -194,6 +194,16 @@ export default function ThreePaperCard({
     waxMesh.receiveShadow = true;
     cardGroup.add(waxMesh);
 
+    // Precompute crumpled normals at ~8% relief so flat card retains faint paper-fold memory
+    const crumpledNormals = new Float32Array(posAttr.count * 3);
+    for (let i = 0; i < posAttr.count; i += 1) {
+      const bx = basePositions[i * 3];
+      const by = basePositions[i * 3 + 1];
+      posAttr.setXYZ(i, bx, by, creaseOffsets[i * 3 + 2] * 0.28);
+    }
+    paperGeo.computeVertexNormals();
+    crumpledNormals.set(paperGeo.attributes.normal.array);
+
     // Helper to apply vertex displacement for progress in [0, 1]
     const applyPaperState = (progress) => {
       const sweepY = 2.45 - progress * 4.9; // +2.45 (top) -> -2.45 (bottom)
@@ -215,6 +225,19 @@ export default function ThreePaperCard({
       }
       posAttr.needsUpdate = true;
       paperGeo.computeVertexNormals();
+
+      // Retain ~8% subtle crease-line normal relief when flat (z = 0)
+      if (progress >= 1) {
+        const normAttr = paperGeo.attributes.normal;
+        for (let i = 0; i < normAttr.count; i += 1) {
+          const nx = crumpledNormals[i * 3] * 0.08;
+          const ny = crumpledNormals[i * 3 + 1] * 0.08;
+          const nz = 0.92 + crumpledNormals[i * 3 + 2] * 0.08;
+          const len = Math.hypot(nx, ny, nz) || 1;
+          normAttr.setXYZ(i, nx / len, ny / len, nz / len);
+        }
+        normAttr.needsUpdate = true;
+      }
 
       // Pin the 3D wax seal to the bottom-center paper vertex
       const sx = posAttr.getX(sealAnchorIdx);
@@ -239,22 +262,35 @@ export default function ThreePaperCard({
     const currentTilt = { rx: 0.06, ry: 0 };
     let isFlat = false;
 
-    const handlePointerMove = (e) => {
+    const updateTiltFromClient = (clientX, clientY) => {
       if (!isFlat) return;
       const rect = container.getBoundingClientRect();
-      const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1) - 0.5;
-      const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1) - 0.5;
-      targetTilt.ry = nx * 0.18;
-      targetTilt.rx = 0.05 - ny * 0.14;
+      const nx = clamp((clientX - rect.left) / rect.width, 0, 1) - 0.5;
+      const ny = clamp((clientY - rect.top) / rect.height, 0, 1) - 0.5;
+      targetTilt.ry = nx * 0.2;
+      targetTilt.rx = 0.05 - ny * 0.16;
     };
 
-    const handlePointerLeave = () => {
+    const handlePointerMove = (e) => {
+      updateTiltFromClient(e.clientX, e.clientY);
+    };
+
+    const handleTouchMove = (e) => {
+      if (!isFlat || e.touches.length === 0) return;
+      updateTiltFromClient(e.touches[0].clientX, e.touches[0].clientY);
+    };
+
+    const resetTilt = () => {
       targetTilt.rx = 0.05;
       targetTilt.ry = 0;
     };
 
     container.addEventListener('pointermove', handlePointerMove);
-    container.addEventListener('pointerleave', handlePointerLeave);
+    container.addEventListener('pointerleave', resetTilt);
+    container.addEventListener('pointerup', resetTilt);
+    container.addEventListener('touchmove', handleTouchMove, { passive: true });
+    container.addEventListener('touchend', resetTilt);
+    container.addEventListener('touchcancel', resetTilt);
 
     // ResizeObserver for crisp responsive rendering
     const resizeObserver = new ResizeObserver((entries) => {
@@ -343,7 +379,11 @@ export default function ThreePaperCard({
       if (rafId) cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       container.removeEventListener('pointermove', handlePointerMove);
-      container.removeEventListener('pointerleave', handlePointerLeave);
+      container.removeEventListener('pointerleave', resetTilt);
+      container.removeEventListener('pointerup', resetTilt);
+      container.removeEventListener('touchmove', handleTouchMove);
+      container.removeEventListener('touchend', resetTilt);
+      container.removeEventListener('touchcancel', resetTilt);
 
       paperGeo.dispose();
       paperMat.dispose();

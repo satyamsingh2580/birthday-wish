@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { MailOpen, RotateCcw } from 'lucide-react';
+import { ArrowLeft, MailOpen, RotateCcw, X } from 'lucide-react';
 import AtmosphericBackdrop from '../components/AtmosphericBackdrop';
 import ImageLetterViewer from '../components/ImageLetterViewer';
 import PdfLetterViewer from '../components/PdfLetterViewer';
@@ -9,12 +9,12 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 export default function RecipientView() {
   const { id } = useParams();
-  const letterSectionRef = useRef(null);
   const [wish, setWish] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
   const [isFlat, setIsFlat] = useState(false);
+  const [letterModalOpen, setLetterModalOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -66,11 +66,8 @@ export default function RecipientView() {
     return [];
   }, [wish]);
 
-  const scrollToLetter = () => {
-    letterSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
   const handleReplay = () => {
+    setLetterModalOpen(false);
     setIsFlat(false);
     setReplayKey((k) => k + 1);
   };
@@ -124,7 +121,7 @@ export default function RecipientView() {
               {hasLetter && (
                 <button
                   type="button"
-                  onClick={scrollToLetter}
+                  onClick={() => setLetterModalOpen(true)}
                   className="inline-flex items-center gap-1.5 rounded-full border border-[#fda4af]/30 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-[#fff1f2] backdrop-blur-md transition hover:border-[#fda4af]/55 hover:bg-white/15 active:scale-95"
                 >
                   <MailOpen className="h-3.5 w-3.5 text-[#fda4af]" />
@@ -154,17 +151,40 @@ export default function RecipientView() {
             </div>
           )}
         </div>
+      </div>
 
-        {/* Separate Handwritten Letter Attachment (appears cleanly once card finishes ironing out) */}
-        {isFlat && hasLetter && (
-          <section
-            ref={letterSectionRef}
-            className="mt-10 w-full max-w-2xl space-y-4 pb-8 scroll-mt-6 animate-modal-spring"
+      {/* In-App Handwritten Letter Viewer Modal */}
+      {letterModalOpen && hasLetter && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-6 backdrop-blur-sm"
+          onClick={() => setLetterModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-modal-spring relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/15 bg-[#160b0e]/95 p-4 sm:p-6 shadow-[0_30px_80px_rgba(0,0,0,0.8)]"
           >
-            <div className="text-center">
-              <p className="text-[11px] uppercase tracking-[0.26em] font-semibold text-[#F5E6E8]/75">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setLetterModalOpen(false)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-[#fff1f2] transition hover:bg-white/20"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to Card
+              </button>
+
+              <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#fda4af]/85">
                 Handwritten Letter
-              </p>
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setLetterModalOpen(false)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/80 transition hover:bg-white/20"
+                aria-label="Close letter"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
             {wish.letter_type === 'pdf' ? (
@@ -172,9 +192,9 @@ export default function RecipientView() {
             ) : (
               <ImageLetterViewer urls={resolvedLetterUrls} />
             )}
-          </section>
-        )}
-      </div>
+          </div>
+        </div>
+      )}
     </AtmosphericBackdrop>
   );
 }
