@@ -5,6 +5,7 @@ import {
   CARD_TEXT_SIZES,
   getTheme,
 } from '../constants/themes';
+import { formatCardDate } from '../utils/formatCardDate';
 
 const clamp = (val, min, max) => Math.min(max, Math.max(min, val));
 
@@ -27,6 +28,7 @@ export default function BirthdayCardCanvas({
   themeId = 'parchment',
   fontId = 'editorial',
   sizeId = 'standard',
+  createdAt,
   stickers = [],
   editable = false,
   interactiveTilt = false,
@@ -269,7 +271,7 @@ export default function BirthdayCardCanvas({
         <span
           className={`pointer-events-none absolute top-[22px] right-6 sm:top-[28px] sm:right-8 z-10 font-courier text-[13px] sm:text-[14px] font-medium tabular-nums tracking-widest opacity-80 ${theme.eyebrowText}`}
         >
-          15 . 12 . 2026
+          {formatCardDate(createdAt)}
         </span>
 
         {/* Card Typography Content */}

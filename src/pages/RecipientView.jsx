@@ -84,6 +84,7 @@ export default function RecipientView() {
         message: wish.message,
         themeId: wish.theme,
         font: wish.font,
+        createdAt: wish.created_at || new Date(),
         stickers: Array.isArray(wish.stickers) ? wish.stickers : [],
       });
       const link = document.createElement('a');
@@ -149,6 +150,7 @@ export default function RecipientView() {
               message={wish.message}
               themeId={wish.theme}
               font={wish.font}
+              createdAt={wish.created_at || new Date()}
               stickers={Array.isArray(wish.stickers) ? wish.stickers : []}
               replayKey={replayKey}
               onIronComplete={() => setIsFlat(true)}

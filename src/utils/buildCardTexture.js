@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getTheme, parseFontSelection } from '../constants/themes';
+import { formatCardDate } from './formatCardDate';
 
 const CARD_PALETTES = {
   parchment: {
@@ -191,6 +192,7 @@ export async function buildCardTexture({
   message = '',
   themeId = 'parchment',
   font = 'editorial',
+  createdAt,
   stickers = [],
   maxAnisotropy = 8,
 }) {
@@ -293,7 +295,7 @@ export async function buildCardTexture({
   ctx.globalAlpha = 0.8;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'top';
-  ctx.fillText('15 . 12 . 2026', width - 86, 82);
+  ctx.fillText(formatCardDate(createdAt), width - 86, 82);
   ctx.restore();
 
   // Header divider (— • —) with clean spacing below date stamp

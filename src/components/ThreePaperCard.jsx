@@ -70,6 +70,7 @@ export default function ThreePaperCard({
   message = '',
   themeId = 'parchment',
   font = 'editorial',
+  createdAt,
   stickers = [],
   replayKey = 0,
   onIronComplete,
@@ -408,6 +409,7 @@ export default function ThreePaperCard({
       message,
       themeId,
       font,
+      createdAt,
       stickers,
       maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
     }).then(({ colorTexture, bumpTexture }) => {
@@ -456,7 +458,7 @@ export default function ThreePaperCard({
         container.removeChild(renderer.domElement);
       }
     };
-  }, [recipientName, senderName, message, themeId, font, stickers, replayKey]);
+  }, [recipientName, senderName, message, themeId, font, createdAt, stickers, replayKey]);
 
   return (
     <div className="relative w-full">
