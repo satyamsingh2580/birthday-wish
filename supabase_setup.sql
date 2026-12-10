@@ -8,13 +8,20 @@ create table if not exists public.wishes (
   sender_name text not null,
   message text not null,
   theme text not null default 'parchment',
-  font text not null default 'editorial',
+  font text not null default 'playfair',
   letter_url text,
   letter_urls jsonb not null default '[]'::jsonb,
   letter_type text check (letter_type in ('pdf', 'image') or letter_type is null),
   stickers jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
+
+-- Ensure font column exists for existing installations
+alter table public.wishes add column if not exists font text default 'playfair';
+
+-- Grant schema and table access for anon and authenticated roles
+grant usage on schema public to anon, authenticated;
+grant select, insert on table public.wishes to anon, authenticated;
 
 -- Enable Row Level Security
 alter table public.wishes enable row level security;
@@ -53,3 +60,6 @@ create policy "Allow public upload letters"
   for insert
   to anon, authenticated
   with check (bucket_id = 'letters');
+
+-- Reload PostgREST schema cache
+notify pgrst, 'reload schema';
