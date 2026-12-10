@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { MailOpen, RotateCcw } from 'lucide-react';
 import AtmosphericBackdrop from '../components/AtmosphericBackdrop';
 import BirthdayCardCanvas from '../components/BirthdayCardCanvas';
@@ -149,6 +149,17 @@ export default function RecipientView() {
                 <RotateCcw className="h-3 w-3" />
                 Fold &amp; Replay
               </button>
+            </div>
+          )}
+
+          {isFlat && (
+            <div className="mt-4 text-center">
+              <Link
+                to="/"
+                className="text-xs tracking-wide text-stone-400/75 hover:text-stone-200 transition-colors"
+              >
+                Create your own →
+              </Link>
             </div>
           )}
         </div>
