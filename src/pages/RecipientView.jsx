@@ -2,11 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { MailOpen, RotateCcw } from 'lucide-react';
 import AtmosphericBackdrop from '../components/AtmosphericBackdrop';
-import BirthdayCardCanvas from '../components/BirthdayCardCanvas';
-import CrumpledPaperReveal from '../components/CrumpledPaperReveal';
 import ImageLetterViewer from '../components/ImageLetterViewer';
 import PdfLetterViewer from '../components/PdfLetterViewer';
-import { parseFontSelection } from '../constants/themes';
+import ThreePaperCard from '../components/ThreePaperCard';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 export default function RecipientView() {
@@ -68,11 +66,6 @@ export default function RecipientView() {
     return [];
   }, [wish]);
 
-  const { fontId, sizeId } = useMemo(
-    () => parseFontSelection(wish?.font),
-    [wish?.font]
-  );
-
   const scrollToLetter = () => {
     letterSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -108,29 +101,23 @@ export default function RecipientView() {
 
   return (
     <AtmosphericBackdrop>
-      <div className="min-h-screen px-3.5 py-6 sm:px-6 sm:py-12 flex flex-col items-center justify-center">
-        <div className="w-full max-w-[365px] sm:max-w-[430px]">
-          <CrumpledPaperReveal
+      <div className="min-h-screen px-3.5 py-6 sm:px-6 sm:py-10 flex flex-col items-center justify-center">
+        <div className="w-full max-w-[390px] sm:max-w-[460px]">
+          <ThreePaperCard
+            recipientName={wish.recipient_name}
+            senderName={wish.sender_name}
+            message={wish.message}
+            themeId={wish.theme}
+            font={wish.font}
+            stickers={Array.isArray(wish.stickers) ? wish.stickers : []}
             replayKey={replayKey}
-            onComplete={() => setIsFlat(true)}
-          >
-            <BirthdayCardCanvas
-              recipientName={wish.recipient_name}
-              senderName={wish.sender_name}
-              message={wish.message}
-              themeId={wish.theme}
-              fontId={fontId}
-              sizeId={sizeId}
-              stickers={Array.isArray(wish.stickers) ? wish.stickers : []}
-              editable={false}
-              interactiveTilt={isFlat}
-            />
-          </CrumpledPaperReveal>
+            onIronComplete={() => setIsFlat(true)}
+          />
 
-          {/* Balanced action row directly beneath the unfolded card */}
+          {/* Balanced action row directly beneath the unfolded 3D card */}
           {isFlat && (
             <div
-              className={`mt-4 flex flex-wrap items-center gap-2.5 ${
+              className={`mt-2 flex flex-wrap items-center gap-2.5 ${
                 hasLetter ? 'justify-between' : 'justify-end'
               }`}
             >
