@@ -269,7 +269,7 @@ export default function CreatorStudio() {
         throw new Error(`Could not save wish: ${insertError.message}`);
       }
 
-      const generated = `${window.location.origin}/wish/${id}`;
+      const generated = `${window.location.origin}/open/${id}`;
       setShareUrl(generated);
       setCopied(false);
     } catch (err) {

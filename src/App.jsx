@@ -8,6 +8,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<CreatorStudio />} />
+        <Route path="/open/:id" element={<RecipientView />} />
         <Route path="/wish/:id" element={<RecipientView />} />
         <Route
           path="*"
