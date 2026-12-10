@@ -307,11 +307,11 @@ export default function CreatorStudio() {
               <Mail className="h-4 w-4" />
             </span>
             <div>
-              <h1 className="font-playfair text-lg sm:text-xl font-semibold leading-tight text-[#FAF5EC]">
-                Birthday Letter Studio
+              <h1 className="font-playfair text-lg sm:text-xl font-bold lowercase tracking-tight leading-tight text-[#FAF5EC]">
+                wishes-so-far
               </h1>
               <p className="text-xs text-[#BFB6A8]">
-                Craft a keepsake card &amp; attach a handwritten letter
+                Seal a note. Drop the link.
               </p>
             </div>
           </div>
