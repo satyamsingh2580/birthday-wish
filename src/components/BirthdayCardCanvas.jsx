@@ -267,17 +267,17 @@ export default function BirthdayCardCanvas({
 
         {/* Minimalist Corner Date Stamp */}
         <span
-          className={`pointer-events-none absolute top-[23px] right-7 sm:top-[30px] sm:right-9 z-10 font-courier text-[9px] sm:text-[10px] tracking-[0.14em] opacity-55 ${theme.eyebrowText}`}
+          className={`pointer-events-none absolute top-[22px] right-6 sm:top-[28px] sm:right-8 z-10 font-courier text-[13px] sm:text-[14px] font-medium tabular-nums tracking-widest opacity-80 ${theme.eyebrowText}`}
         >
           15 . 12 . 2026
         </span>
 
         {/* Card Typography Content */}
-        <div className="relative z-10 flex h-full flex-col justify-between px-7 py-7 sm:px-10 sm:py-9 pointer-events-none">
+        <div className="relative z-10 flex h-full flex-col justify-between px-7 pt-11 pb-7 sm:px-10 sm:pt-12 sm:pb-9 pointer-events-none">
           <div className="text-center">
             <svg
               viewBox="0 0 120 12"
-              className="mx-auto mb-2 h-2.5 w-24 opacity-75"
+              className="mx-auto mb-2.5 h-2.5 w-24 opacity-75"
               fill="none"
             >
               <path
@@ -295,7 +295,12 @@ export default function BirthdayCardCanvas({
             </svg>
 
             <p
-              className={`text-[10px] sm:text-[11px] uppercase tracking-[0.24em] font-semibold ${theme.eyebrowText}`}
+              style={{
+                textShadow: theme.isDark
+                  ? '0 1px 1px rgba(0,0,0,0.65)'
+                  : '0 1px 0 rgba(255,255,255,0.72)',
+              }}
+              className={`text-[15px] sm:text-[17px] uppercase tracking-[0.22em] font-semibold opacity-90 ${theme.eyebrowText}`}
             >
               BIRTHDAY HAPPY HAPPY
             </p>

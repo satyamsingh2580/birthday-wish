@@ -80,6 +80,19 @@ const CARD_PALETTES = {
     signature: '#9B4836',
     isDark: false,
   },
+  obsidian: {
+    bgTop: '#121216',
+    bgMid: '#0e0e11',
+    bgBot: '#09090b',
+    outerBorder: 'rgba(255, 255, 255, 0.14)',
+    innerBorder: 'rgba(255, 255, 255, 0.14)',
+    metallic: '#d4d4d8',
+    eyebrow: 'rgba(243, 244, 246, 0.9)',
+    heading: '#f3f4f6',
+    body: '#e5e7eb',
+    signature: '#d1d5db',
+    isDark: true,
+  },
 };
 
 const FONT_FAMILIES = {
@@ -273,30 +286,30 @@ export async function buildCardTexture({
   drawRoundedRect(ctx, 57, 57, width - 114, height - 114, 18);
   ctx.stroke();
 
-  // Top-right monospace date stamp
+  // Top-right monospace date stamp (~13-14px equivalent on 1200px canvas)
   ctx.save();
-  ctx.font = '400 22px "Courier Prime", monospace';
+  ctx.font = '500 34px "Courier Prime", monospace';
   ctx.fillStyle = palette.eyebrow;
-  ctx.globalAlpha = 0.58;
+  ctx.globalAlpha = 0.8;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'top';
-  ctx.fillText('15 . 12 . 2026', width - 88, 86);
+  ctx.fillText('15 . 12 . 2026', width - 86, 82);
   ctx.restore();
 
-  // Header divider (— • —)
+  // Header divider (— • —) with clean spacing below date stamp
   ctx.strokeStyle = palette.metallic;
   ctx.globalAlpha = 0.75;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(width / 2 - 120, 145);
-  ctx.lineTo(width / 2 - 22, 145);
-  ctx.moveTo(width / 2 + 22, 145);
-  ctx.lineTo(width / 2 + 120, 145);
+  ctx.moveTo(width / 2 - 120, 162);
+  ctx.lineTo(width / 2 - 22, 162);
+  ctx.moveTo(width / 2 + 22, 162);
+  ctx.lineTo(width / 2 + 120, 162);
   ctx.stroke();
 
   ctx.fillStyle = palette.metallic;
   ctx.beginPath();
-  ctx.arc(width / 2, 145, 5, 0, Math.PI * 2);
+  ctx.arc(width / 2, 162, 5, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
 
@@ -316,13 +329,16 @@ export async function buildCardTexture({
     ctx.shadowBlur = 0;
   };
 
-  // All-caps BIRTHDAY HAPPY HAPPY
+  // All-caps BIRTHDAY HAPPY HAPPY (~15-17px equivalent, ~90% contrast)
   applyLetterpress();
-  ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
+  ctx.save();
+  ctx.font = '600 40px "Plus Jakarta Sans", sans-serif';
   ctx.fillStyle = palette.eyebrow;
+  ctx.globalAlpha = 0.9;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillText('BIRTHDAY   HAPPY   HAPPY', width / 2, 178);
+  ctx.fillText('BIRTHDAY   HAPPY   HAPPY', width / 2, 194);
+  ctx.restore();
 
   // Recipient Name: Dear [Recipient Name]
   const trimmedRecipient = recipientName?.trim() || '';
@@ -335,13 +351,15 @@ export async function buildCardTexture({
   if (formattedRecipient) {
     ctx.font = `${fontSpec.headingStyle} ${fontSpec.headingWeight} ${metrics.headingPx}px ${fontSpec.heading}`;
     ctx.fillStyle = palette.heading;
-    ctx.fillText(formattedRecipient, width / 2, 236, width - 220);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(formattedRecipient, width / 2, 260, width - 220);
   }
   clearLetterpress();
 
   // Accent hairline
   ctx.fillStyle = palette.outerBorder;
-  ctx.fillRect(width / 2 - 60, 332, 120, 2);
+  ctx.fillRect(width / 2 - 60, 356, 120, 2);
 
   // Message body with letterpress depth
   applyLetterpress();

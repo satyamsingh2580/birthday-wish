@@ -208,13 +208,13 @@ export default function ThreePaperCard({
     paperMesh.receiveShadow = true;
     cardGroup.add(paperMesh);
 
-    // 350gsm Cardstock Edge Thickness Mesh (tinted to match theme paper)
+    // 350gsm Cardstock Edge Thickness Mesh (tinted to match theme paper / graphite on Obsidian)
     const activeTheme = getTheme(themeId);
     const edgeGeo = new THREE.BoxGeometry(CARD_W, CARD_H, 0.024);
     const edgeMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(activeTheme.swatch || '#FBF6EC'),
-      roughness: 0.9,
-      metalness: 0.02,
+      color: new THREE.Color(activeTheme.edgeColor || activeTheme.swatch || '#FBF6EC'),
+      roughness: 0.85,
+      metalness: 0.04,
       transparent: true,
       opacity: 0,
     });
@@ -227,10 +227,12 @@ export default function ThreePaperCard({
     const waxGeo = createOrganicWaxGeometry();
     const waxMat = new THREE.MeshPhysicalMaterial({
       color: 0x7f1d1d,
-      roughness: 0.22,
+      emissive: new THREE.Color(0x220404),
+      emissiveIntensity: 0.35,
+      roughness: 0.2,
       metalness: 0.06,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.14,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.12,
     });
     const waxMesh = new THREE.Mesh(waxGeo, waxMat);
     waxMesh.castShadow = true;
